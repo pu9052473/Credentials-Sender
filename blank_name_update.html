@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Certificate Generator</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .container {
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        
+        input[type="text"] {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-right: 10px;
+        }
+        
+        button:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+        }
+        
+        #preview {
+            margin-top: 20px;
+            border: 1px solid #ddd;
+            padding: 20px;
+            min-height: 200px;
+        }
+        
+        .error-message {
+            color: red;
+            margin-top: 10px;
+            display: none;
+        }
+
+        .loading {
+            text-align: center;
+            margin: 20px 0;
+            display: none;
+        }
+
+        .preview-container {
+            width: 100%;
+            height: 600px;
+        }
+
+        .preview-container embed {
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+
+        .button-container {
+            margin-top: 20px;
+        }
+
+        #downloadBtn {
+            background-color: #28a745;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Certificate Generator</h1>
+        
+        <div class="error-message" id="errorMessage"></div>
+        <div class="loading" id="loading">Generating certificate...</div>
+        
+        <div class="form-group">
+            <label for="template">Upload Certificate Template (PDF):</label>
+            <input type="file" id="template" accept=".pdf">
+        </div>
+        
+        <div class="form-group">
+            <label for="name">Enter Name:</label>
+            <input type="text" id="name" placeholder="Enter recipient's name">
+        </div>
+        
+        <div class="button-container">
+            <button onclick="generateCertificate()" id="generateBtn">Generate Certificate</button>
+            <button onclick="downloadCertificate()" id="downloadBtn">Download Certificate</button>
+        </div>
+        
+        <div id="preview"></div>
+    </div>
+
+    <script>
+        let currentPdfData = null;
+        let currentFileName = null;
+
+        async function generateCertificate() {
+            const fileInput = document.getElementById('template');
+            const nameInput = document.getElementById('name');
+            const previewDiv = document.getElementById('preview');
+            const errorMessage = document.getElementById('errorMessage');
+            const loading = document.getElementById('loading');
+            const downloadBtn = document.getElementById('downloadBtn');
+            
+            const file = fileInput.files[0];
+            const name = nameInput.value.trim();
+            
+            if (!file) {
+                showError('Please select a template file');
+                return;
+            }
+            
+            if (!name) {
+                showError('Please enter a name');
+                return;
+            }
+            
+            const formData = new FormData();
+            formData.append('template', file);
+            formData.append('name', name);
+            
+            try {
+                loading.style.display = 'block';
+                errorMessage.style.display = 'none';
+                downloadBtn.style.display = 'none';
+                
+                const response = await fetch('/generate', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (!response.ok) {
+                    throw new Error('Error generating certificate');
+                }
+                
+                const data = await response.json();
+                
+                if (data.type === 'pdf') {
+                    currentPdfData = data.content;
+                    currentFileName = data.filename;
+                    
+                    const previewHtml = `
+                        <div class="preview-container">
+                            <embed
+                                src="data:application/pdf;base64,${data.content}"
+                                type="application/pdf"
+                                width="100%"
+                                height="100%"
+                            />
+                        </div>`;
+                    previewDiv.innerHTML = previewHtml;
+                    downloadBtn.style.display = 'inline-block';
+                }
+            } catch (error) {
+                showError('Error generating certificate');
+                console.error('Error:', error);
+            } finally {
+                loading.style.display = 'none';
+            }
+        }
+
+        function downloadCertificate() {
+            if (currentPdfData && currentFileName) {
+                const linkElement = document.createElement('a');
+                linkElement.href = `data:application/pdf;base64,${currentPdfData}`;
+                linkElement.download = currentFileName;
+                document.body.appendChild(linkElement);
+                linkElement.click();
+                document.body.removeChild(linkElement);
+            }
+        }
+
+        function showError(message) {
+            const errorMessage = document.getElementById('errorMessage');
+            errorMessage.textContent = message;
+            errorMessage.style.display = 'block';
+        }
+
+        // Reset preview when new template is selected
+        document.getElementById('template').addEventListener('change', () => {
+            document.getElementById('errorMessage').style.display = 'none';
+            document.getElementById('preview').innerHTML = '';
+            document.getElementById('downloadBtn').style.display = 'none';
+            currentPdfData = null;
+            currentFileName = null;
+        });
+    </script>
+</body>
+</html>
