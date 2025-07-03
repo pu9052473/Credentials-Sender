@@ -1,5 +1,5 @@
 {
-  "name": "certificate_sender",
+  "name": "credentials_sender",
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
